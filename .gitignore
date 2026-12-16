@@ -17,3 +17,7 @@ build/
 captures/
 node_modules/
 package-lock.json
+
+update.key
+update_key.h
+rollback/

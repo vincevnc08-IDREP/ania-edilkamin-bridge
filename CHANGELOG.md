@@ -1,5 +1,9 @@
 # Historique
 
+## 2026-12-16 — Nano 33 IoT V27
+
+Reprise Wi-Fi, watchdog, diagnostic HEALTH26, transfert OTA chiffré et voyant radio dans HA. [Procédure et limites](docs/OTA_V27.md).
+
 ## 2026-11-15 — Réception V25 et modes HA
 
 - Détection SOP plus tolérante, CRC et confirmation par deux lectures conservés.

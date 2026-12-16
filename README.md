@@ -1,5 +1,7 @@
 # ANIA · Radio Bridge
 
+**Nano 33 IoT V27** — [Installation, reprise Wi-Fi, voyant radio et mises à jour OTA](docs/OTA_V27.md).
+
 > **Mise à jour réception V25 :** détection radio améliorée et sélection des modes HA optimisée. **La réactivité reste insuffisante et variable : elle n’égale pas encore celle de la télécommande.** Dernière séquence : P1 2,2 s, P2 5,6 s, P3 4,9 s. [Mesures et travail restant](docs/UPDATE_RX_V25.md).
 
 [![Tests](https://github.com/vincevnc08-IDREP/ania-edilkamin-bridge/actions/workflows/tests.yml/badge.svg)](https://github.com/vincevnc08-IDREP/ania-edilkamin-bridge/actions/workflows/tests.yml) ![Statut](https://img.shields.io/badge/statut-prototype_expérimental-ffd166) ![Licence](https://img.shields.io/badge/licence-GPL--3.0--or--later-5ce3cb)

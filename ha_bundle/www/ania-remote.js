@@ -13,7 +13,7 @@ class AniaRemote extends HTMLElement {
     </style><ha-card><div class="eyebrow">ANIA / RADIO BRIDGE</div><h2>Poêle Ania</h2>
     <div class="remote"><button class="step" id="minus" aria-label="Diminuer la consigne">−</button><div><div id="value">—</div><div class="label" id="label">Lecture en cours</div></div><button class="step" id="plus" aria-label="Augmenter la consigne">+</button></div>
     <div class="modes"><button id="mode_AUTO">Auto</button><button id="mode_P1">P1</button><button id="mode_P2">P2</button><button id="mode_P3">P3</button></div><button id="power" style="width:100%;margin-top:14px" aria-label="Power : appui radio de trois secondes">⏻ Power · 3 s</button><div class="target"><div><label for="target">Nouvelle consigne · 10 à 25 °C</label><input id="target" type="number" inputmode="numeric" min="10" max="25" step="1" aria-label="Nouvelle consigne en degrés"></div><button id="apply">Valider</button></div>
-    <div id="status" role="status" aria-live="polite"></div><span class="pill">Passerelle Wi-Fi</span><p class="note">Power envoie un appui de 3 s. Vérifiez l’état du poêle ; aucun état marche/arrêt n’est déduit.</p></ha-card>`;
+    <div id="status" role="status" aria-live="polite"></div><span class="pill" id="radioHealth">Lecture radio…</span><p class="note">Power envoie un appui de 3 s. Vérifiez l’état du poêle ; aucun état marche/arrêt n’est déduit.</p></ha-card>`;
     this.el('power').onclick=()=>this.power();
     for(const m of ['AUTO','P1','P2','P3'])this.el('mode_'+m).onclick=()=>this.command(m);
     for(const d of ['plus','minus'])this.el(d).onclick=()=>this.command(d);
@@ -61,6 +61,10 @@ class AniaRemote extends HTMLElement {
     for(const m of ['AUTO','P1','P2','P3']){const button=this.el('mode_'+m);const selected=m==='AUTO'?r.mode==='AUTO':r.mode==='MANUAL'&&r.power===Number(m[1]);button.classList.toggle('selected',selected&&r.fresh);button.disabled=!this.config.enable_commands||this.busy||!this.config.enable_modes||['SHUTDOWN','OFF_DISPLAY'].includes(r.mode)||(selected&&r.fresh)||!this.hasService('ania_mode');}
     this.el('apply').disabled=disabled||r.mode!=='AUTO'||!valid||t===r.value||!this.hasService('ania_setpoint');
     this.el('apply').textContent=this.busy?'En cours…':'Valider';
+    const health=this.el('radioHealth'),radio=this.h?.states['sensor.ania_radio'],elapsed=Date.now()/1000-Number(radio?.attributes?.observed_epoch);
+    const recent=Number.isFinite(elapsed)&&elapsed>=-5&&elapsed<90,good=recent&&radio?.state==='confirmed';
+    health.textContent=good?'✓ Liaison radio confirmée':recent?'… Lecture radio en cours':'✕ Aucun retour radio récent';
+    health.style.color=good?'#56e39f':recent?'#ffd166':'#ff737f';
     this.el('status').textContent=this.busy?this.progress||'Envoi de la demande…':this.message||(!r.fresh?(r.known?'Lecture datant de '+(age<60?age+' s':Math.floor(age/60)+' min')+' · nouvelle lecture en cours. Température suspendue.':'Connexion au poêle en cours…'):this.waitAfter?'Attente d’une nouvelle lecture avant le prochain appui.':'Lecture reçue il y a '+age+' s'+(this.latency?' · dernier changement confirmé en '+this.latency+' s.':'.'));
   }
   async power(){
