@@ -2,7 +2,7 @@
 #include <InternalStorage.h>
 #include <ChaChaPoly.h>
 #include "update_key.h"
-constexpr uint32_t versionAnia=27;
+constexpr uint32_t versionAnia=28;
 uint32_t lastRequest=0,lastKick=0;
 void kick(){
  if(millis()-lastKick>=500 && !WDT->STATUS.bit.SYNCBUSY){

@@ -1,4 +1,4 @@
-# Nano 33 IoT V27
+# Nano 33 IoT V28
 
 Seule la Nano 33 IoT est mise à jour. Liaison UART et carte ESP32 inchangées. Le voyant HA passe au vert après confirmation radio, en attente pendant une lecture récente et au rouge après 90 secondes sans retour. Il ne garantit pas que le poêle fonctionne.
 
@@ -34,4 +34,4 @@ Le paquet ChaCha20-Poly1305 utilise une clé distincte. La session TCP initiale 
 
 ## Reprise
 
-Après 120 s sans requête valide, la carte relance son Wi-Fi si aucune commande ne bloque la reprise. Après 120 s supplémentaires elle peut redémarrer si le serveur avait déjà communiqué. Le watchdog matériel vise environ 32 s de blocage. HEALTH26 fournit durée de fonctionnement, signal et cause du redémarrage. Le passage V26 USB vers V27 Wi-Fi a été vérifié sur un montage. La reprise sur panne prolongée reste à confirmer.
+Après 120 s sans requête valide, la carte relance son Wi-Fi si aucune commande ne bloque la reprise. La Nano réessaie toutes les deux minutes et peut redémarrer après dix minutes sans requête, même si le serveur ne l’a jamais jointe depuis le démarrage. HEALTH26 remet le compteur à zéro. Le watchdog matériel vise environ 32 s de blocage. HEALTH26 fournit durée de fonctionnement, signal et cause du redémarrage. Le passage V26 USB vers V27 Wi-Fi a été vérifié sur un montage. La reprise sur panne prolongée reste à confirmer.

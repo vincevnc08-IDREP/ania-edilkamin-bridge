@@ -19,7 +19,7 @@ def normalize(data):
         return {'status':data.get('status','unavailable'),'setpoint_c':None,'observed_at':None,'reason':str(data.get('error',data.get('status','invalid_response')))[:240]}
     value, stamp = data.get('setpoint_c'), data.get('observed_at')
     mode=data.get('mode','AUTO')
-    if mode not in ('AUTO','MANUAL','SHUTDOWN','OFF_DISPLAY'):raise ValueError('Invalid mode')
+    if mode not in ('AUTO','MANUAL','SHUTDOWN','OFF_DISPLAY','NOTICE','FAULT'):raise ValueError('Invalid mode')
     if mode=='MANUAL' and (type(data.get('power_mode')) is not int or data['power_mode'] not in (1,2,3)):raise ValueError('Invalid power')
     if mode=='AUTO' and (isinstance(value, bool) or not isinstance(value,(float,int)) or not math.isfinite(value)):
         raise ValueError('Invalid setpoint')

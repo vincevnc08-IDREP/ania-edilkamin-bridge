@@ -1,5 +1,13 @@
 # Historique
 
+## 2026-12-21 — Nano V28 et passerelle radio 29b
+
+- Reprise Wi-Fi même lorsque le serveur était absent au démarrage.
+- Écoute de 8 ms et délai progressif de reconnexion de 0,5 à 8 secondes.
+- Invalidation des anciennes mesures lors des coupures et changements d’affichage.
+- Home Assistant accepte les modes `NOTICE` et `FAULT`. Deux lectures concordantes confirment un message. Elles ne prouvent ni la présence d’une flamme ni l’arrêt du poêle. Ne jamais répéter automatiquement un appui Power.
+
+
 ## 2026-12-16 — Nano 33 IoT V27
 
 Reprise Wi-Fi, watchdog, diagnostic HEALTH26, transfert OTA chiffré et voyant radio dans HA. [Procédure et limites](docs/OTA_V27.md).

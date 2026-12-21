@@ -84,16 +84,19 @@ void setup() {
 }
 void loop() {
  kick();
- static bool recycled=false,seenServer=false;
- if(millis()-lastRequest>120000 && !pendingId && (!linkSynced||!(flags&LINK_BUSY))){
+ // Recover even if the server never reached us after a previous reset.
+ // Leave active radio transactions alone. Limit resets during long outages.
+ static uint32_t lastRecovery=0;
+ uint32_t now=millis();
+ if(now-lastRequest>=120000u && now-lastRecovery>=120000u &&
+    !pendingId && (!linkSynced || !(flags&LINK_BUSY))){
+  lastRecovery=now;
   disconnectClient();serverStarted=false;
-  WiFi.end();wifiStatus=WL_IDLE_STATUS;lastWifiTry=millis()-15000u;
-  lastRequest=millis();
-  if(recycled && seenServer)NVIC_SystemReset();
-  recycled=true;
+  WiFi.end();delay(300);wifiStatus=WL_IDLE_STATUS;lastWifiTry=millis()-15000u;
+  if(now-lastRequest>=600000u)NVIC_SystemReset();
  }
  if(Serial.available() && Serial.read()=='?') {
-  Serial.print("ANIA_IOT version=27 link_revision=22 transport=UART baud=230400 wifi_status=");Serial.print(wifiStatus);
+  Serial.print("ANIA_IOT version=28 link_revision=22 transport=UART baud=230400 wifi_status=");Serial.print(wifiStatus);
   Serial.print(" ip=");Serial.print(WiFi.localIP());
   Serial.print(" ready_pin=");Serial.print(digitalRead(READY_PIN));
   Serial.print(" uart_good=");Serial.print(spiGood);Serial.print(" uart_bad=");Serial.print(spiBad);
@@ -138,9 +141,9 @@ void loop() {
     if(!pendingId && !(flags&LINK_BUSY) && !strcmp(line,"OTA26")){
      client.println("READY26");receiveUpdate();disconnectClient();return;
     }
-    if(!strcmp(line,"HEALTH26")){client.print("ANIA27 uptime=");client.print(millis()/1000);client.print(" rssi=");client.print(WiFi.RSSI());client.print(" reset=");client.println(PM->RCAUSE.reg);lineLen=0;return;}
+    if(!strcmp(line,"HEALTH26")){lastRequest=millis();client.print("ANIA28 uptime=");client.print(millis()/1000);client.print(" rssi=");client.print(WiFi.RSSI());client.print(" reset=");client.println(PM->RCAUSE.reg);lineLen=0;return;}
     if(pendingId||!lcommand(line)||strlen(line)>40){disconnectClient();return;}
-    lastRequest=millis();recycled=false;seenServer=true;strcpy(pendingCommand,line);pendingId=accepted+1;pendingSince=millis();
+    lastRequest=millis();strcpy(pendingCommand,line);pendingId=accepted+1;pendingSince=millis();
     // Never accept a second command until acknowledged and output drained.
     flags|=LINK_BUSY;
    }

@@ -23,6 +23,8 @@ def parse_frame(frame):
         result.update(kind='display',mode='SHUTDOWN',power_mode=None,setpoint_c=None,shutdown_counter=int(payload.decode().split()[1]),display_raw=payload.decode('ascii'))
     elif len(payload)==16 and payload.strip()==b'OFF':
         result.update(kind='display',mode='OFF_DISPLAY',power_mode=None,setpoint_c=None,display_raw=payload.decode('ascii'))
+    elif payload == 'blocage échoué  '.encode('latin1'):
+        result.update(kind='display_unparsed',display_raw=payload.decode('latin1'),power_state='unknown')
     elif len(payload)==16 and all(32<=b<=126 for b in payload):
         result.update(kind='display_unparsed',display_raw=payload.decode('ascii'),power_state='unknown')
     elif len(payload)==7 and payload[:2]==bytes.fromhex('00ff'):
@@ -54,3 +56,50 @@ class Consensus:
         valid=[v for v in self.samples.values() if 0<=now-v['observed_at']<=30]
         if len(valid)<2:return None
         return dict(valid[-1],confirmed_by_polls=[v['poll_id'] for v in valid],age_seconds=now-valid[-1]['observed_at'])
+
+class DisplayNotices:
+    """Independent from control consensus. Never used as command preconditions."""
+    def __init__(self):
+        self.last = {}
+        self.confirmed = {}
+
+    def add(self, poll_id, started, frames, metadata, now=None):
+        now = time.time() if now is None else now
+        if not (0 <= now-started <= 10 and metadata.get('neutral_poll') and metadata.get('continuous_verified')):
+            return
+        if any(metadata.get(k)!=0 for k in ('tx_rc','rx_rc','tx_errors','tx_restarts')):
+            return
+        for frame in frames:
+            p = parse_frame(frame)
+            if not p or p['kind'] != 'display_unparsed':
+                continue
+            raw = p['display_raw']
+            reserve = re.fullmatch(r'reserve +(\d{1,5}) *',raw)
+            if raw == 'blocage échoué  ':
+                kind = 'BLOCAGE_ECHOUE'
+            elif re.fullmatch(r'POWER +FLAME *',raw):
+                kind = 'POWER_FLAME'
+            elif re.fullmatch(r'reserve +[0-9]{2}:[0-9]{2} *',raw):
+                kind = 'RESERVE_TIME'
+            elif raw == 'ENTRETI EN?     ':
+                kind = 'MAINTENANCE'
+            elif re.fullmatch(r'\d{2}-\d{2}-\d{2} +\d{2} +\d{2} *',raw):
+                kind = 'CLOCK'
+            elif reserve:
+                kind = 'RESERVE'
+            else:
+                continue
+            prev = self.last.get(kind)
+            self.last[kind] = (poll_id,started)
+            if prev and prev[0]!=poll_id and 0 < started-prev[1] <= 30:
+                self.confirmed = {**self.confirmed, kind:(started,raw,int(reserve[1]) if reserve else None)}
+
+    def snapshot(self, now):
+        fresh = {k:v for k,v in self.confirmed.items() if 0 <= now-v[0] <= 10}
+        if not fresh:
+            return None
+        t,raw,_ = fresh.get('BLOCAGE_ECHOUE',max(fresh.values()))
+        return dict(status='confirmed',mode='FAULT' if 'BLOCAGE_ECHOUE' in fresh else 'NOTICE',display_raw=raw,observed_at=t,
+                    age_seconds=now-t, power_state=None,power_mode=None,setpoint_c=None,
+                    shutdown_counter=None,notices=sorted(fresh),
+                    reserve_counter=fresh.get('RESERVE',(None,None,None))[2])

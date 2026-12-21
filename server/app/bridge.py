@@ -11,7 +11,7 @@ CAPABILITIES={'plus':True,'minus':True,'setpoint_read':True,'setpoint_target':Tr
 class Service:
  def __init__(self,radio,database):
   self.radio=radio;self.lock=threading.Lock();self.db_lock=threading.Lock();self.cache=None;self.last_known=None;self.target_thread=None
-  self.command_gate=threading.Lock();self.command_pending=threading.Event();self.stop=threading.Event();self.monitor=None;self.consensus=None
+  self.command_gate=threading.Lock();self.command_pending=threading.Event();self.stop=threading.Event();self.monitor=None;self.consensus=None;self.notices=None
   self.db=sqlite3.connect(database,check_same_thread=False)
   self.db.execute('CREATE TABLE IF NOT EXISTS commands (id TEXT PRIMARY KEY, command TEXT NOT NULL, result TEXT NOT NULL)')
   for rid,c,payload in self.db.execute('SELECT id,command,result FROM commands').fetchall():
@@ -21,23 +21,45 @@ class Service:
   with self.db_lock:
    self.db.execute('INSERT OR REPLACE INTO commands VALUES (?,?,?)',(rid,command,json.dumps(result)));self.db.commit()
  def start_monitor(self):
-  from state import Consensus
+  from state import Consensus, DisplayNotices
+  self.notices=DisplayNotices()
   self.consensus=Consensus()
   self.monitor=threading.Thread(target=self.watch,name='neutral-poll',daemon=True);self.monitor.start()
  def watch(self):
+  errors=0
+  next_log=0
   while not self.stop.is_set():
+   delay=.25
    if not self.command_pending.is_set() and self.lock.acquire(False):
     try:
      if self.radio.s.closed:self.radio.connect()
-     poll=self.radio.poll(save=False)
+     stream=self.radio.s
+     poll=self.radio.poll(window=8,save=False)
+     if stream is not self.radio.s:
+      self.cache=None;self.last_known=None;self.consensus.samples.clear();self.notices=type(self.notices)()
      self.observe_poll(poll)
+     if errors:print('Transport recovered after',errors,'errors',flush=True)
+     errors=0
     except Exception as exc:
-     self.cache=None;self.consensus.samples.clear()
-     print('Monitor unavailable:',str(exc),flush=True)
+     self.cache=None;self.last_known=None;self.consensus.samples.clear();self.notices=type(self.notices)()
+     errors+=1
+     delay=min(8,.5*2**min(4,errors-1))
+     if errors==1 or time.monotonic()>=next_log:
+      print('Monitor unavailable:',type(exc).__name__,str(exc)[:120],errors,flush=True)
+      next_log=time.monotonic()+60
     finally:self.lock.release()
-   self.stop.wait(.25)
+   self.stop.wait(delay)
  def observe_poll(self,poll):
-  from state import parse_frame,state_key
+  from state import parse_frame,state_key,DisplayNotices
+  if self.notices is None:self.notices=DisplayNotices()
+  # New alarm, startup or menu text invalidates the previously actionable display.
+  items=[parse_frame(f) for f in poll[2]]
+  if any(p and (p.get('display_context')=='setting_menu' or
+                (p['kind']=='display_unparsed' and not p['display_raw'].startswith(('reserve ','ENTRETI EN?')))) for p in items):
+   self.cache=None;self.last_known=None;self.consensus.samples.clear()
+   self.notices.add(*poll)
+   return
+  self.notices.add(*poll)
   state=self.consensus.add(*poll)
   if state:
    if self.cache is None or state['observed_at']>=self.cache['observed_at']:
@@ -55,9 +77,12 @@ class Service:
   state=self.last_known
   return 200,dict(status='stale' if state else 'unavailable',setpoint_c=state['setpoint_c'] if state else None,observed_at=state['observed_at'] if state else None,reason=reason,**({k:v for k,v in state_fields(state).items() if k not in ('setpoint_c','observed_at')} if state else {}))
  def state(self):
+  if self.command_pending.is_set():return self.unavailable('Commande en cours')
+  notice=self.notices.snapshot(time.time()) if self.notices is not None and self.monitor is not None and self.monitor.is_alive() else None
+  if notice and notice['mode']=='FAULT':return 200,notice
   cached=self.snapshot()
   if cached:return cached
-  if self.command_pending.is_set():return self.unavailable('Commande en cours')
+  if notice:return 200,notice
   if self.monitor is not None and self.monitor.is_alive():return self.unavailable('Lecture radio en cours')
   if not self.lock.acquire(timeout=.5):return self.unavailable('Reconnexion radio en cours')
   try:
@@ -98,7 +123,8 @@ class Service:
      self.db.execute("INSERT OR REPLACE INTO safety VALUES ('power_until',?)",(time.time()+60,));self.db.commit()
    self.save(rid,command,{'request_id':rid,'status':'in_progress'})
    try:
-    before=self.cache;self.cache=None
+    before=self.cache if self.snapshot() else None;self.cache=None
+    if self.notices is not None:self.notices=type(self.notices)()
     if command=='power':
      result=self.radio.power_hold3s();response=dict(result,request_id=rid,command='power',cooldown_seconds=60)
      self.save(rid,command,response);return 200,response
